@@ -1,0 +1,167 @@
+openapi: 3.1.0
+info:
+  title: WSE P8 Secure Articles API (Lira - 230104040207)
+  version: 1.0.0
+  description: >
+    Advanced RESTful CRUD API with JWT Authentication, Refresh Tokens, RBAC,
+    Hardening, and Observability.
+servers:
+  - url: http://localhost:3000
+tags:
+  - name: Auth
+    description: Authentication endpoints
+  - name: Articles
+    description: CRUD Articles with RBAC
+  - name: System
+    description: System endpoints
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [user, admin] }
+    
+    Article:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        slug: { type: string }
+        content: { type: string }
+        tags: { type: array, items: { type: string } }
+        status: { type: string, enum: [draft, published] }
+        author: { type: string }
+        createdAt: { type: string, format: date-time }
+    
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      tags: [System]
+      responses:
+        "200":
+          description: Service healthy
+
+  /api/auth/register:
+    post:
+      summary: Register new user
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string }
+                role: { type: string, enum: [user, admin] }
+      responses:
+        "201":
+          description: Registered
+
+  /api/auth/login:
+    post:
+      summary: Login user
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login successful (returns tokens)
+
+  /api/articles:
+    get:
+      summary: List articles
+      tags: [Articles]
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+        - in: query
+          name: q
+          schema: { type: string }
+      responses:
+        "200":
+          description: List articles
+    post:
+      summary: Create article
+      tags: [Articles]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, content]
+              properties:
+                title: { type: string }
+                content: { type: string }
+                tags: { type: array, items: { type: string } }
+      responses:
+        "201":
+          description: Created
+  
+  /api/articles/{id}:
+    put:
+      summary: Update article
+      tags: [Articles]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                content: { type: string }
+      responses:
+        "200": 
+          description: Updated
+    delete:
+      summary: Delete article (Admin)
+      tags: [Articles]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "204":
+          description: Deleted
